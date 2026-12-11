@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Nocturne bar</title>
+<link rel="stylesheet" href="bar.css">
+</head>
+<body>
+<div id="bar">
+
+  <div id="centre" class="hidden hit" role="dialog" aria-label="Control centre">
+    <button class="update-banner" id="updateBanner" hidden><span id="updateText">Update ready</span><span class="ub-btn">Restart</span></button>
+    <div class="cc-date" id="ccDate">Friday 11 December</div>
+    <div class="cc-sub" id="ccTime">14:30</div>
+    <div class="tiles">
+      <button class="tile" data-page="ms-settings:network-wifi"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 7a10 10 0 0 1 14 0M4.5 9.8a6.5 6.5 0 0 1 9 0M7 12.5a3 3 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg><span>Wi-Fi</span></button>
+      <button class="tile" data-page="ms-settings:bluetooth"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 5.5l8 7-4 3.5v-14l4 3.5-8 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bluetooth</span></button>
+      <button class="tile" data-page="ms-settings:nightlight"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M14.5 11.5A6 6 0 0 1 6.5 3.5a6 6 0 1 0 8 8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Night light</span></button>
+      <button class="tile" data-page="ms-settings:quiethours"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 5.5V9l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Focus</span></button>
+      <button class="tile" data-page="ms-settings:display"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="14" height="9.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 15.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Display</span></button>
+      <button class="tile" data-page="ms-settings:sound"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7h2.5L9 4v10l-3.5-3H3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Sound</span></button>
+    </div>
+    <div class="mixer" id="mixer">
+      <div class="mrow master">
+        <button class="mmute" id="masterMute" aria-label="Mute everything"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7h2.5L9 4v10l-3.5-3H3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path class="wave" d="M12 6.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        <span class="mname">Volume</span>
+        <input type="range" min="0" max="100" step="1" id="masterVol" aria-label="Main volume">
+        <span class="mval" id="masterVal"></span>
+      </div>
+      <div class="mapps" id="mixerApps" aria-label="App volumes"></div>
+      <div class="mfallback" id="mixerFallback" hidden>
+        <span class="mname">Volume</span><span class="grow"></span>
+        <button class="round" data-keys="voldown" aria-label="Volume down"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        <button class="round" data-keys="mute" aria-label="Mute"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7h2.5L9 4v10l-3.5-3H3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 7l4 4M16 7l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        <button class="round" data-keys="volup" aria-label="Volume up"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7h8M7 3v8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      </div>
+    </div>
+    <div class="media-card" id="mediaCard">
+      <div class="art" id="ccArt" aria-hidden="true"></div>
+      <div class="mtext"><span class="mtitle" id="ccTitle">Nothing playing</span><span class="martist" id="ccArtist">Play something to see it here</span></div>
+      <div class="mbtns">
+        <button class="round" data-keys="prev" aria-label="Previous track"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2v10M12 2 5 7l7 5Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+        <button class="round main" data-keys="playpause" aria-label="Play or pause" id="ccPlay"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="ico-play"><path d="M3 2l9 5-9 5Z" fill="#111"/></svg><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="ico-pause"><rect x="3" y="2" width="3" height="10" rx="1" fill="#111"/><rect x="8" y="2" width="3" height="10" rx="1" fill="#111"/></svg></button>
+        <button class="round" data-keys="next" aria-label="Next track"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M11 2v10M2 2l7 5-7 5Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="pill" data-keys="quicksettings">Windows quick settings</button>
+      <button class="pill" data-cmd="lock">Lock</button>
+    </div>
+    <button class="pill wide" id="openSettings">Nocturne settings</button>
+    <div class="hint">Scroll over the clock for volume · middle-click to mute</div>
+  </div>
+
+  <div id="left" class="capsule hit">
+    <button id="launcher" class="icon-btn" aria-label="Start (right-click for Nocturne menu)"><span class="update-dot" id="updateDot" hidden></span>
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="#1A1A1A" stroke-width="2"/><circle cx="12" cy="6.5" r="4.5" fill="currentColor" style="color: var(--accent)"/></svg>
+    </button>
+    <button class="icon-btn" data-keys="taskview" aria-label="Task view and desktops">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="9" height="7" rx="1.5" fill="none" stroke="#EDEDED" stroke-width="1.5"/><rect x="7" y="8" width="9" height="7" rx="1.5" fill="#232323" stroke="#EDEDED" stroke-width="1.5"/></svg>
+    </button>
+    <button class="icon-btn" data-keys="desktop" aria-label="Show desktop">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="14" height="10" rx="1.5" fill="none" stroke="#EDEDED" stroke-width="1.5"/><path d="M6 16h6" stroke="#EDEDED" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <button class="icon-btn" id="profilesBtn" aria-label="Workspace profiles">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="10" y="2" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="10" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="10" y="10" width="6" height="6" rx="1.5" fill="currentColor" opacity=".55"/></svg>
+    </button>
+    <button class="icon-btn" id="clipBtn" aria-label="Clipboard history">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3.5" y="3" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6.5" y="1.5" width="5" height="3" rx="1" fill="currentColor"/><path d="M6.5 8.5h5M6.5 11.5h3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="search" id="searchBtn">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span>Search</span><span class="kbd" id="shortcutLabel">Ctrl Space</span>
+    </button>
+  </div>
+
+  <div id="dock" class="capsule hit">
+    <button class="scroll-arrow left" id="scrollLeft" aria-label="Scroll apps left">‹</button>
+    <div class="dock-items" id="dockItems"></div>
+    <button class="scroll-arrow right" id="scrollRight" aria-label="Scroll apps right">›</button>
+  </div>
+  <div class="tip" id="tip"></div>
+  <div id="preview" class="preview hit hidden" role="dialog" aria-label="Window previews"></div>
+  <div id="trayPop" class="tray-pop hit hidden" role="dialog" aria-label="More tray icons"></div>
+  <div id="profilePop" class="pop hit hidden" role="dialog" aria-label="Workspace profiles">
+    <div class="pop-head"><span>Workspace profiles</span><button class="link" id="profilesManage">Manage</button></div>
+    <div class="pop-list" id="profileList"></div>
+  </div>
+  <div id="clipPop" class="pop clip hit hidden" role="dialog" aria-label="Clipboard history">
+    <div class="pop-head"><span>Clipboard</span><button class="link" id="clipClear">Clear</button></div>
+    <div class="pop-list" id="clipList"></div>
+  </div>
+
+  <div id="right" class="capsule hit">
+    <button class="media-pill" id="mediaPill" hidden aria-label="Now playing">
+      <span class="art" id="pillArt" aria-hidden="true"></span>
+      <span class="ptext"><span class="pt" id="pillTitle"></span><span class="pa" id="pillArtist"></span></span>
+      <span class="eq" id="pillEq" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+    <div class="tray" id="tray" role="toolbar" aria-label="Notification area"></div>
+    <button class="icon-btn tray-more" id="trayMore" hidden aria-label="More tray icons">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="stats" id="stats"><span>CPU <b id="cpu">–</b></span><span>RAM <b id="ram">–</b></span></div>
+    <button class="icon-btn" data-keys="notifications" aria-label="Notifications">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 13V8a5 5 0 0 1 10 0v5l1.5 1.5h-13Z" fill="none" stroke="#EDEDED" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 16.5h3" stroke="#EDEDED" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <button class="clock" id="clock" aria-expanded="false" aria-controls="centre"><span class="time" id="time">--:--</span><span class="date" id="date"></span></button>
+  </div>
+
+</div>
+<script src="bar.js"></script>
+</body>
+</html>

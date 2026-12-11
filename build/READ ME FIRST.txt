@@ -1,0 +1,63 @@
+NOCTURNE 0.4.1 - early test build
+=================================
+
+START
+  Double-click Nocturne.exe. Your normal taskbar hides and the Nocturne bar appears.
+  Windows may show "Windows protected your PC" because the app isn't signed yet:
+  click "More info", then "Run anyway".
+
+USING IT
+  Launcher (purple button)   Left-click: Start menu. Right-click: Nocturne menu.
+  Task view / Desktop        Windows' own task view (virtual desktops) and show desktop.
+  Search  or  Ctrl + Space   Command palette: apps, open windows, settings, sums, web search.
+  Dock                       Click to open, switch to, or minimise an app.
+                             Right-click to pin/unpin, open another window, or close.
+  Clock                      Opens the control centre (settings shortcuts, volume, media, lock).
+  Hover an app               Live previews of its windows. Click one to switch, X to close.
+  Middle-click an app        New window (or close it: change in Settings).
+  Scroll over an app         Cycle through its windows. When the dock is full, scroll moves the dock.
+  Drag an app                Reorder pinned apps. Drop a running app among them to pin it.
+  Scroll over the clock      Volume up/down. Middle-click the clock to mute.
+  Orange glow                An app wants your attention.
+  Tray icons                 Discord, Steam etc. by the clock. Click, right-click, double-click
+                             work as usual. The arrow shows the rest.
+  Now playing                Song and artist from any player. Click for controls.
+  Every monitor              Each monitor gets its own bar with the apps open on it.
+  Position                   Bottom, top, left or right (Settings or the command palette).
+  Themes                     Pick one in Settings, or import/export .nocturne-theme files to share.
+  Volume mixer               Click the clock: a volume slider for every app playing sound.
+  Profiles                   Grid button: open a saved set of apps where you left them.
+                             Save one in Settings > Workspace profiles.
+  Clipboard history          Clipboard button or Ctrl + Alt + V. Click an item to paste it.
+  Updates                    Nocturne checks GitHub for new versions; a green dot on the
+                             launcher means one is ready. Click it in the control centre to restart.
+  Bell                       Windows notification centre.
+
+STOP
+  Right-click the launcher > "Quit Nocturne". Your normal taskbar comes back.
+  Need the tray icons (by the clock)? Right-click the launcher >
+  "Show Windows taskbar for now".
+
+IF SOMETHING GOES WRONG
+  Press Ctrl + Alt + Shift + Q to quit Nocturne at any time (works even if the bar is invisible).
+  Double-click "Restore Windows taskbar.cmd" in this folder.
+  While Nocturne runs it switches on Windows' "Automatically hide the taskbar" setting
+  (so the hidden taskbar stops reserving space) and switches it off again when you quit.
+  The restore file switches it off too.
+
+SETTINGS
+  Right-click the launcher > "Settings..." (or the button in the control centre).
+  Advanced: right-click the launcher > "Open settings file".
+    accent              highlight colour, e.g. "#9B8CFF"
+    barOpacity          0.3 (see-through) to 1 (solid)
+    hideWindowsTaskbar  true / false
+    reserveSpace        keep maximised windows clear of the bar
+    showStats           CPU / RAM on the right
+    autoHideFullscreen  hide the bar in full-screen games and videos
+    paletteShortcut     e.g. "Control+Space" or "Alt+Space"
+    pinned              list of app paths in the dock
+    hardwareAcceleration  false (safer). Set true for smoother animations if the bar shows fine.
+
+KNOWN GAPS IN THIS VERSION
+  - Tray icons, now playing and side positions are new: tell Claude if anything misbehaves.
+  - No frosted-glass blur; the bar is see-through black (change it in Settings > Theme).

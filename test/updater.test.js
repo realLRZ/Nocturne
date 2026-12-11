@@ -1,0 +1,40 @@
+'use strict';
+const assert = require('assert');
+const crypto = require('crypto');
+const fs = require('fs'), os = require('os'), path = require('path');
+const { Updater, cmpVersion, pickRelease, validRepo } = require('../src/updater');
+assert.strictEqual(cmpVersion('0.4.0', '0.3.9'), 1);
+assert.strictEqual(cmpVersion('v0.4.0', '0.4.0'), 0);
+assert.strictEqual(cmpVersion('0.10.0', '0.9.9'), 1);
+assert.strictEqual(cmpVersion('1.0.0', '1.0.1'), -1);
+assert.ok(validRepo('realLRZ/Nocturne')); assert.ok(!validRepo('realLRZ')); assert.ok(!validRepo('a/b/c')); assert.ok(!validRepo('../x/y'));
+const asset = (name) => ({ name, size: 10, browser_download_url: 'https://github.com/realLRZ/Nocturne/releases/download/v0.5.0/' + name });
+assert.strictEqual(pickRelease({ assets: [asset('nocturne-app-0.5.0.zip'), asset('nocturne-app-0.5.0.zip.sha256')] }, '0.4.0').available, true);
+assert.strictEqual(pickRelease({ assets: [asset('nocturne-app-0.4.0.zip'), asset('nocturne-app-0.4.0.zip.sha256')] }, '0.4.0').available, false);
+assert.strictEqual(pickRelease({ assets: [asset('nocturne-app-0.5.0.zip')] }, '0.4.0').available, false, 'needs a checksum');
+assert.strictEqual(pickRelease({ assets: [{ ...asset('nocturne-app-0.5.0.zip'), browser_download_url: 'https://evil.example/x.zip' }, asset('nocturne-app-0.5.0.zip.sha256')] }, '0.4.0').available, false, 'only github.com downloads');
+
+// Full check + download with a fake network
+(async () => {
+  const zip = Buffer.from('PK fake zip contents');
+  const sha = crypto.createHash('sha256').update(zip).digest('hex');
+  const rel = { assets: [asset('nocturne-app-0.5.0.zip'), asset('nocturne-app-0.5.0.zip.sha256')], body: 'notes' };
+  const resp = (body, status = 200) => ({ ok: status < 300, status, json: async () => body, text: async () => body, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.length) });
+  const mkNet = (shaText) => ({ fetch: async (url) => (url.includes('api.github.com') ? resp(rel) : url.endsWith('.sha256') ? resp(shaText) : resp(zip)) });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upd'));
+  const fakeApp = { getPath: () => dir, getVersion: () => '0.4.0', isPackaged: false };
+  const states = [];
+  let u = new Updater({ net: mkNet(sha + '  nocturne-app-0.5.0.zip'), app: fakeApp, log: () => {}, onState: (s) => states.push(s.status) });
+  let st = await u.check('realLRZ/Nocturne');
+  assert.strictEqual(st.status, 'ready'); assert.ok(fs.existsSync(path.join(dir, 'updates', 'nocturne-app-0.5.0.zip')));
+  assert.deepStrictEqual(states, ['checking', 'downloading', 'ready']);
+  u = new Updater({ net: mkNet('0'.repeat(64)), app: fakeApp, log: () => {}, onState: () => {} });
+  st = await u.check('realLRZ/Nocturne');
+  assert.strictEqual(st.status, 'error', 'damaged download is rejected'); assert.strictEqual(u.ready, null);
+  u = new Updater({ net: { fetch: async () => resp({}, 404) }, app: fakeApp, log: () => {}, onState: () => {} });
+  st = await u.check('realLRZ/Nocturne');
+  assert.strictEqual(st.status, 'none');
+  st = await u.check('');
+  assert.strictEqual(st.status, 'off');
+  console.log('updater tests passed');
+})().catch((e) => { console.error(e); process.exit(1); });

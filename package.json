@@ -1,0 +1,35 @@
+{
+  "name": "nocturne",
+  "version": "0.4.1",
+  "description": "A floating, see-through taskbar for Windows 11 \u2014 dock with live previews, tray icons, now playing, volume mixer, clipboard history, workspace profiles and themes.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/trayparse.test.js && node test/cliphistory.test.js && node test/updater.test.js && node build/check-windows.js",
+    "package": "node build/package.js"
+  },
+  "keywords": [
+    "windows",
+    "windows-11",
+    "taskbar",
+    "taskbar-replacement",
+    "dock",
+    "customization",
+    "electron"
+  ],
+  "author": "realLRZ",
+  "license": "MIT",
+  "dependencies": {
+    "koffi": "^3.5.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.7.0"
+  },
+  "productName": "Nocturne",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/realLRZ/Nocturne.git"
+  },
+  "homepage": "https://github.com/realLRZ/Nocturne"
+}
