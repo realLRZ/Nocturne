@@ -47,6 +47,11 @@ const stub = require(winPath);
 for (const k of Object.keys(stub)) if (!(k in win)) fail(`Windows build is missing win.${k}`);
 if (win.available !== true) fail('Windows build is not marked available');
 
+// 1b. koffi.view makes an external buffer, which Electron refuses at run time ("This runtime does not support external buffers")
+for (const f of fs.readdirSync(path.join(__dirname, '..', 'src'))) {
+  if (f.endsWith('.js') && /koffi\.view\(/.test(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'))) fail(`src/${f} uses koffi.view(), which doesn't work inside Electron; use koffi.decode() to copy instead`);
+}
+
 // 2. Every win.* used in main.js must exist
 const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
 const used = [...new Set([...main.matchAll(/(?<![.\w])win\.(\w+)/g)].map((m) => m[1]))];

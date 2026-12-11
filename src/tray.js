@@ -78,6 +78,11 @@ function explorerTray() {
   return null;
 }
 
+// Copies memory another process handed us. (koffi.view is not allowed inside Electron, so copy instead.)
+function copyMem(ptr, n) { return Buffer.from(koffi.decode(ptr, 'uint8_t', n)); }
+let lastErrAt = 0;
+function logOnce(what, e) { const t = Date.now(); if (t - lastErrAt > 30000) { lastErrAt = t; log(what, e); } }
+
 function forward(msg, wParam, lParam) {
   const ex = explorerTray();
   if (!ex) return 0;
@@ -145,19 +150,22 @@ function apply(data) {
 function wndProc(hwnd, msg, wParam, lParam) {
   try {
     if (msg === WM_COPYDATA && lParam) {
-      const cds = new DataView(koffi.view(asPtr(lParam), 24));
+      const cds = new DataView(copyMem(asPtr(lParam), 24).buffer);
       const dwData = Number(cds.getBigUint64(0, true));
       const cb = cds.getUint32(8, true);
       const ptr = cds.getBigUint64(16, true);
       if (dwData === 1 && ptr && cb >= 32) {
-        const data = parseTrayData(Buffer.from(koffi.view(ptr, cb)));
+        const data = parseTrayData(copyMem(ptr, Math.min(cb, 65536)));
         forward(msg, wParam, lParam);                     // keep Explorer's own tray in sync
         if (data) return apply(data);
         return 1;
       }
       return forward(msg, wParam, lParam);                // app bar and other shell requests
     }
-  } catch (e) { log('tray wndproc', e); }
+  } catch (e) {
+    logOnce('tray wndproc', e);
+    if (msg === WM_COPYDATA) { try { return forward(msg, wParam, lParam); } catch (e2) { /* fall through */ } }   // never swallow an app's taskbar request
+  }
   return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 

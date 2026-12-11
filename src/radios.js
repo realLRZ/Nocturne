@@ -8,13 +8,15 @@
 const { spawn } = require('child_process');
 
 const PS = String.raw`
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + '`' + String.raw`1' })[0]
 function Await($op, [Type]$t) { $task = $asTaskGeneric.MakeGenericMethod($t).Invoke($null, @($op)); if ($task.Wait(5000)) { $task.Result } else { $null } }
-$null = [Windows.Devices.Radios.Radio, Windows.System.Devices, ContentType = WindowsRuntime]
-$null = [Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
+try {
+  $null = [Windows.Devices.Radios.Radio, Windows.System.Devices, ContentType = WindowsRuntime]
+  $null = [Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
+} catch { [Console]::Out.WriteLine('{"fatal":"' + ($_.Exception.Message -replace '[^A-Za-z0-9 .:_-]', '') + '"}'); [Console]::Out.Flush() }
 function Radios() { Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]]) }
 function Find($kind) { Radios() | Where-Object { $_.Kind -eq $kind } | Select-Object -First 1 }
 $props = [string[]]@('System.Devices.Aep.IsConnected', 'System.Devices.Aep.IsPaired')
@@ -62,8 +64,11 @@ function start(opts = {}) {
   if (process.platform !== 'win32' || child || dead) return;
   if (opts.log) log = opts.log;
   try {
-    child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(PS, 'utf16le').toString('base64')], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(PS, 'utf16le').toString('base64')], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   } catch (e) { log('radios: could not start helper', e); dead = true; return; }
+  let errText = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (d) => { if (errText.length < 2000) errText += d; });
   let readyResolve;
   readyWait = new Promise((r) => { readyResolve = r; });
   const readyTimer = setTimeout(() => readyResolve(false), 15000);
@@ -76,12 +81,14 @@ function start(opts = {}) {
       if (!line) continue;
       let o = null; try { o = JSON.parse(line); } catch (e) { continue; }
       if (o.ready) { clearTimeout(readyTimer); readyResolve(true); continue; }
+      if (o.fatal) { log('radios helper could not load Windows device APIs:', o.fatal); continue; }
       if (o.error) log('radios helper:', o.error);
       const q = queue.shift(); if (q) { clearTimeout(q.t); q.resolve(o.error ? null : o); }
     }
   });
-  child.on('exit', () => {
-    child = null; buf = '';
+  child.on('exit', (code) => {
+    log('radios helper stopped, code', code, errText ? '- ' + errText.replace(/\s+/g, ' ').slice(0, 600) : '');
+    child = null; buf = ''; errText = '';
     readyResolve && readyResolve(false);
     queue.splice(0).forEach((q) => { clearTimeout(q.t); q.resolve(null); });
     if (++failures > 4) { dead = true; log('radios helper keeps stopping; Wi-Fi and Bluetooth switches turned off for this session'); }

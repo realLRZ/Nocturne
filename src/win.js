@@ -85,7 +85,7 @@ const SW_HIDE = 0, SW_SHOWNA = 8, SW_MINIMIZE = 6, SW_RESTORE = 9;
 const GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000;
 const GW_OWNER = 4, DWMWA_CLOAKED = 14, MONITOR_DEFAULTTONEAREST = 2;
 const SPI_GETWORKAREA = 0x30, SPI_SETWORKAREA = 0x2f, SPIF_SENDCHANGE = 0x2;
-const WM_CLOSE = 0x10, KEYEVENTF_KEYUP = 0x2, VK_MENU = 0x12;
+const WM_SYSCOMMAND = 0x0112, SC_RESTORE = 0xF120, WM_CLOSE = 0x10, KEYEVENTF_KEYUP = 0x2, VK_MENU = 0x12;
 const SKIP_CLASSES = new Set(['Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'Progman', 'WorkerW', 'Windows.UI.Core.CoreWindow', 'XamlExplorerHostIslandWindow']);
 
 const id = (h) => (h ? String(h) : null);
@@ -275,7 +275,10 @@ module.exports = {
   activate(h) {
     const hwnd = ptr(h);
     if (!hwnd || !IsWindow(hwnd)) return;
-    if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+    if (IsIconic(hwnd)) {
+      ShowWindow(hwnd, SW_RESTORE);
+      if (IsIconic(hwnd)) PostMessageW(hwnd, WM_SYSCOMMAND, SC_RESTORE, 0);   // the way Windows' own taskbar asks
+    }
     tapKeys([VK_MENU]); // lets a background app hand focus to another window
     SetForegroundWindow(hwnd);
     BringWindowToTop(hwnd);

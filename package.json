@@ -1,6 +1,6 @@
 {
   "name": "nocturne",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "A floating, see-through taskbar for Windows 11 \u2014 dock, Start panel, calendar, notifications, Wi-Fi and Bluetooth panels, weather, folder stacks, desktop switcher, volume mixer, clipboard history and themes.",
   "main": "src/main.js",
   "scripts": {
