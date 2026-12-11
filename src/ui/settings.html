@@ -44,6 +44,14 @@ select, input[type=text] { background: #333; color: #EDEDED; border: 1px solid #
 input[type=color] { width: 44px; height: 32px; border: 1px solid #4A4A4A; border-radius: 8px; background: #333; padding: 2px; }
 .btn.accent { background: var(--accent); color: #111; border-color: transparent; font-weight: 600; }
 .btn[hidden] { display: none; }
+.row.col { flex-direction: column; align-items: stretch; gap: 10px; }
+.inline { display: flex; gap: 8px; }
+.results { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; }
+.results button { text-align: left; background: #2A2A2A; color: #EDEDED; border: 1px solid #3A3A3A; border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.results button:hover { border-color: var(--accent); }
+.results small { color: #A6A6A6; margin-left: 6px; }
+.stackrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 4px 0; background: #2A2A2A; border-radius: 8px; font-size: 13px; }
+.stackrow span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prof { background: #262626; border-radius: 12px; padding: 12px 14px; margin-bottom: 6px; display: flex; flex-direction: column; gap: 10px; }
 .prof .top2 { display: flex; align-items: center; gap: 8px; }
 .prof .top2 input { flex-grow: 1; }
@@ -81,6 +89,35 @@ input[type=color] { width: 44px; height: 32px; border: 1px solid #4A4A4A; border
   <div class="row"><div class="txt"><span class="t">Clipboard history</span><span class="s">Copied passwords from password managers are skipped. Only pinned text is saved.</span></div><label class="switch"><input type="checkbox" id="clipboardHistory" aria-label="Clipboard history"><span></span></label></div>
   <div class="row"><div class="txt"><span class="t">Shortcut</span><span class="s">Win + V belongs to Windows, so Nocturne uses its own</span></div>
     <input type="text" id="clipboardShortcut" aria-label="Clipboard shortcut" spellcheck="false" style="width:150px"></div>
+
+  <h2>START, CLOCK AND BELL</h2>
+  <div class="row"><div class="txt"><span class="t">The launcher opens</span></div>
+    <select id="launcherOpens" aria-label="The launcher opens"><option value="nocturne">Nocturne Start</option><option value="windows">Windows Start</option></select></div>
+  <div class="row"><div class="txt"><span class="t">The clock opens</span></div>
+    <select id="clockOpens" aria-label="The clock opens"><option value="calendar">Calendar</option><option value="centre">Control centre</option></select></div>
+  <div class="row"><div class="txt"><span class="t">The bell opens</span><span class="s">Nocturne reads Windows' notification history; “Clear” hides them in Nocturne only</span></div>
+    <select id="bellOpens" aria-label="The bell opens"><option value="nocturne">Nocturne notifications</option><option value="windows">Windows notification centre</option></select></div>
+  <div class="row"><div class="txt"><span class="t">Network, Bluetooth and battery icons</span></div><label class="switch"><input type="checkbox" id="showStatus" aria-label="Network, Bluetooth and battery icons"><span></span></label></div>
+  <div class="row"><div class="txt"><span class="t">Desktop switcher</span><span class="s">Dots for your virtual desktops, next to Task view</span></div>
+    <select id="desktopSwitcher" aria-label="Desktop switcher"><option value="auto">When you have 2 or more</option><option value="always">Always</option><option value="off">Off</option></select></div>
+
+  <h2>WEATHER</h2>
+  <div class="row"><div class="txt"><span class="t">Show the weather</span><span class="s" id="weatherNow">No place chosen yet</span></div><label class="switch"><input type="checkbox" id="showWeather" aria-label="Show the weather"><span></span></label></div>
+  <div class="row"><div class="txt"><span class="t">Place</span></div>
+    <input type="text" id="weatherQuery" placeholder="Town or city" aria-label="Town or city" style="width:160px"><button class="btn" id="weatherSearch">Search</button></div>
+  <div class="results" id="weatherResults" role="listbox" aria-label="Places found"></div>
+  <div class="row"><div class="txt"><span class="t">Units</span></div>
+    <select id="weatherUnits" aria-label="Weather units"><option value="c">°C</option><option value="f">°F</option></select></div>
+
+  <h2>CALENDAR</h2>
+  <div class="row col"><div class="txt"><span class="t">Calendar link (iCal)</span><span class="s">In Google Calendar: Settings → your calendar → “Secret address in iCal format”. In Outlook: Settings → Calendar → Shared calendars → Publish a calendar → ICS link.</span></div>
+    <div class="inline"><input type="text" id="icalUrl" placeholder="https://… .ics" aria-label="Calendar link" spellcheck="false" style="flex:1"><button class="btn" id="icalSave">Save</button></div></div>
+  <p class="msg" id="icalMsg" role="status"></p>
+
+  <h2>FOLDER STACKS</h2>
+  <div class="row"><div class="txt"><span class="t">Folders in the dock</span><span class="s">Click one to see its newest files; drag a file out to use it</span></div>
+    <button class="btn" id="stackAdd">Add folder…</button></div>
+  <div id="stacksBox"></div>
 
   <h2>THEME</h2>
   <div class="themes" id="themes" role="radiogroup" aria-label="Theme"></div>

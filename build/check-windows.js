@@ -17,6 +17,7 @@ const fakeKoffi = Object.assign(Object.create(realKoffi), {
         const fn = (...args) => {
           calls.push(name);
           if (name === 'GetWindowRect' && args[1]) Object.assign(args[1], { left: 0, top: 0, right: 100, bottom: 100 });
+          if (name === 'GetSystemPowerStatus' && args[0]) { Object.assign(args[0], { ACLineStatus: 0, BatteryFlag: 1, BatteryLifePercent: 64, SystemStatusFlag: 0, BatteryLifeTime: 3600, BatteryFullLifeTime: 0 }); return true; }
           if (/^(FindWindow|GetForegroundWindow|GetShellWindow|MonitorFromWindow|CreateWindowExW|GetModuleHandleW)/.test(name)) return 0x1234n;
           if (name === 'RegisterClassExW') return 1;
           return /^(EnumWindows|GetWindowRect|GetMonitorInfoW|SetWindowPos|ShowWindow|IsWindow)$/.test(name) ? true : 0;
@@ -63,6 +64,8 @@ const handle = Buffer.alloc(8); handle.writeBigUInt64LE(0x5678n);
     ['setWindowPos', () => win.setWindowPos(handle, { x: 0, y: 520, width: 1920, height: 560 })], ['getWindowRect', () => win.getWindowRect(handle)],
     ['listWindows', () => win.listWindows(1)], ['foreground', () => win.foreground()], ['activate', () => win.activate('4660')],
     ['isFullscreenForeground', () => win.isFullscreenForeground(1)], ['registerShellHook', () => win.registerShellHook(handle)], ['unregisterShellHook', () => win.unregisterShellHook(handle)], ['foregroundRect', () => win.foregroundRect(1)], ['explorerTrayHandle', () => win.explorerTrayHandle()], ['appbarSetTop', () => win.appbarSet(handle, { left: 0, top: 0, right: 1920, bottom: 1080 }, 76, 'top')], ['appbarSetLeft', () => win.appbarSet(handle, { left: 0, top: 0, right: 1920, bottom: 1080 }, 76, 'left')], ['getPlacement', () => win.getPlacement('4660')], ['setPlacement', () => win.setPlacement('4660', { maximized: false, rect: { left: 0, top: 0, right: 800, bottom: 600 } })], ['clipboardSeq', () => win.clipboardSeq()], ['tapKeys', () => win.tapKeys([0x5b])], ['lock', () => win.lock()],
+    ['regBinary', () => win.regBinary('Software\\X', 'Y')], ['regString', () => win.regString('Software\\X', 'Y')], ['sessionId', () => win.sessionId()], ['powerStatus', () => win.powerStatus()],
+    ['desktops', () => { const d = require('../src/desktops').read(win); if (!d || !Array.isArray(d.desktops)) throw new Error('desktops.read gave ' + JSON.stringify(d)); }],
   ];
   for (const [name, f] of tries) {
     try { await f(); } catch (e) { fail(`win.${name}() threw: ${e.message}`); }

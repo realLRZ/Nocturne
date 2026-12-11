@@ -18,6 +18,7 @@ function stub() {
     activate() {}, minimize() {}, restore() {}, close() {},
     isFullscreenForeground() { return false; },
     tapKeys() {}, lock() {},
+    regBinary() { return null; }, regString() { return null; }, sessionId() { return null; }, powerStatus() { return null; },
   };
 }
 
@@ -28,6 +29,7 @@ const user32 = koffi.load('user32.dll');
 const kernel32 = koffi.load('kernel32.dll');
 const dwmapi = koffi.load('dwmapi.dll');
 const shell32 = koffi.load('shell32.dll');
+const advapi32 = koffi.load('advapi32.dll');
 
 const HANDLE = koffi.pointer('HANDLE', koffi.opaque());
 const HWND = koffi.alias('HWND', HANDLE);
@@ -37,6 +39,7 @@ koffi.struct('MONITORINFO', { cbSize: 'uint32_t', rcMonitor: RECT, rcWork: RECT,
 koffi.struct('APPBARDATA', { cbSize: 'uint32_t', hWnd: HWND, uCallbackMessage: 'uint32_t', uEdge: 'uint32_t', rc: RECT, lParam: 'intptr_t' });
 koffi.struct('NocPOINT', { x: 'int32_t', y: 'int32_t' });
 koffi.struct('NocWINDOWPLACEMENT', { length: 'uint32_t', flags: 'uint32_t', showCmd: 'uint32_t', ptMinPosition: 'NocPOINT', ptMaxPosition: 'NocPOINT', rcNormalPosition: RECT });
+koffi.struct('NocPOWERSTATUS', { ACLineStatus: 'uint8_t', BatteryFlag: 'uint8_t', BatteryLifePercent: 'uint8_t', SystemStatusFlag: 'uint8_t', BatteryLifeTime: 'uint32_t', BatteryFullLifeTime: 'uint32_t' });
 const EnumWindowsProc = koffi.proto('bool __stdcall EnumWindowsProc(HWND hwnd, intptr_t lParam)');
 
 const FindWindowW = user32.func('HWND __stdcall FindWindowW(const char16_t *cls, const char16_t *name)');
@@ -73,6 +76,9 @@ const RegisterWindowMessageW = user32.func('uint32_t __stdcall RegisterWindowMes
 const GetClipboardSequenceNumber = user32.func('uint32_t __stdcall GetClipboardSequenceNumber()');
 const GetWindowPlacement = user32.func('bool __stdcall GetWindowPlacement(HWND hwnd, _Inout_ NocWINDOWPLACEMENT *wp)');
 const SetWindowPlacement = user32.func('bool __stdcall SetWindowPlacement(HWND hwnd, const NocWINDOWPLACEMENT *wp)');
+const RegGetValueW = advapi32.func('long __stdcall RegGetValueW(intptr_t hkey, const char16_t *sub, const char16_t *value, uint32_t flags, _Out_ uint32_t *type, _Out_ uint8_t *data, _Inout_ uint32_t *size)');
+const GetSystemPowerStatus = kernel32.func('bool __stdcall GetSystemPowerStatus(_Out_ NocPOWERSTATUS *status)');
+const ProcessIdToSessionId = kernel32.func('bool __stdcall ProcessIdToSessionId(uint32_t pid, _Out_ uint32_t *session)');
 const DwmGetWindowAttribute = dwmapi.func('long __stdcall DwmGetWindowAttribute(HWND hwnd, uint32_t attr, _Out_ uint32_t *value, uint32_t size)');
 
 const SW_HIDE = 0, SW_SHOWNA = 8, SW_MINIMIZE = 6, SW_RESTORE = 9;
@@ -161,6 +167,16 @@ function monitorRect(hwnd) {
 function isCloaked(hwnd) {
   const v = [0];
   return DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, v, 4) === 0 && v[0] !== 0;
+}
+
+const HKCU = -2147483647;   // HKEY_CURRENT_USER, sign-extended as Windows does
+const RRF_RT_REG_SZ = 0x02, RRF_RT_REG_BINARY = 0x08, ERROR_MORE_DATA = 234;
+function regGet(sub, value, flags) {
+  let size = [4096];
+  let buf = Buffer.alloc(size[0]);
+  let rc = RegGetValueW(HKCU, sub, value, flags, [0], buf, size);
+  if (rc === ERROR_MORE_DATA && size[0] > 0 && size[0] < 1 << 20) { buf = Buffer.alloc(size[0]); rc = RegGetValueW(HKCU, sub, value, flags, [0], buf, size); }
+  return rc === 0 ? buf.subarray(0, size[0]) : null;
 }
 
 function tapKeys(vks) {
@@ -328,4 +344,21 @@ module.exports = {
   clipboardSeq() { return GetClipboardSequenceNumber(); },
   tapKeys,
   lock() { LockWorkStation(); },
+
+  regBinary(sub, value) { try { return regGet(sub, value, RRF_RT_REG_BINARY); } catch (e) { return null; } },
+  regString(sub, value) {
+    try { const b = regGet(sub, value, RRF_RT_REG_SZ); return b ? b.toString('utf16le').replace(/\0+$/, '') : null; } catch (e) { return null; }
+  },
+  sessionId() { const s = [0]; try { return ProcessIdToSessionId(process.pid, s) ? s[0] : null; } catch (e) { return null; } },
+  // { battery: false } on PCs without one
+  powerStatus() {
+    const st = {};
+    if (!GetSystemPowerStatus(st)) return null;
+    const noBattery = st.BatteryFlag === 128 || st.BatteryFlag === 255 || st.BatteryLifePercent === 255;
+    return {
+      battery: !noBattery, percent: noBattery ? null : st.BatteryLifePercent, pluggedIn: st.ACLineStatus === 1,
+      charging: !!(st.BatteryFlag & 8), saver: st.SystemStatusFlag === 1,
+      secondsLeft: st.BatteryLifeTime === 0xFFFFFFFF ? null : st.BatteryLifeTime,
+    };
+  },
 };

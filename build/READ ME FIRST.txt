@@ -1,4 +1,4 @@
-NOCTURNE 0.4.1 - early test build
+NOCTURNE 0.5.0 - early test build
 =================================
 
 START

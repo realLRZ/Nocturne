@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const SCHEMA = 3;
 const DEFAULTS = {
@@ -33,7 +34,17 @@ const DEFAULTS = {
   updateRepo: 'realLRZ/Nocturne',
   clipboardHistory: true,
   clipboardShortcut: 'Control+Alt+V',
-  profiles: [],               // workspace profiles: [{ id, name, apps: [{ path, placement }], minimizeOthers, theme }]
+  profiles: [],
+  launcherOpens: 'nocturne',  // the launcher opens Nocturne's Start panel, or 'windows' Start
+  startPinned: null,          // Start panel pinned apps (null: suggestions until you pin something)
+  clockOpens: 'calendar',     // 'calendar' | 'centre'
+  bellOpens: 'nocturne',      // 'nocturne' notification list | 'windows' notification centre
+  notifDismissed: [], notifClearedAt: 0,
+  showStatus: true,           // network, battery and Bluetooth icons
+  showWeather: true, weatherUnits: 'c', weatherPlace: null,
+  icalUrl: '',                // calendar events from an iCal link
+  desktopSwitcher: 'auto',    // 'auto' (when you have 2+ desktops) | 'always' | 'off'
+  stacks: [path.join(os.homedir(), 'Downloads')],               // workspace profiles: [{ id, name, apps: [{ path, placement }], minimizeOthers, theme }]
   pinned: [],
 };
 

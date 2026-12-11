@@ -13,13 +13,19 @@ const mixer = require('./mixer');
 const { Updater, validRepo } = require('./updater');
 const { ClipHistory, isPrivate } = require('./cliphistory');
 const crypto = require('crypto');
+const radios = require('./radios');
+const network = require('./network');
+const notifs = require('./notifications');
+const weather = require('./weather');
+const ical = require('./ical');
+const desktops = require('./desktops');
 
 const VERSION = app.getVersion();
 const IS_WIN = process.platform === 'win32';
 const BAR_DEPTH = 640;      // window size away from the edge (bar + room for pop-ups), DIPs, top/bottom
 const SIDE_DEPTH = 480;     // the same for left/right bars
 const THICK = 76;           // strip kept free for the bar (10 gap + 60 bar + 6), DIPs
-const VK = { WIN: 0x5b, TAB: 0x09, D: 0x44, N: 0x4e, A: 0x41, S: 0x53, PLAY: 0xb3, NEXT: 0xb0, PREV: 0xb1, VOLUP: 0xaf, VOLDOWN: 0xae, MUTE: 0xad };
+const VK = { CTRL: 0x11, LEFT: 0x25, RIGHT: 0x27, F4: 0x73, WIN: 0x5b, TAB: 0x09, D: 0x44, N: 0x4e, A: 0x41, S: 0x53, PLAY: 0xb3, NEXT: 0xb0, PREV: 0xb1, VOLUP: 0xaf, VOLDOWN: 0xae, MUTE: 0xad };
 const KEYS = {
   start: [VK.WIN], taskview: [VK.WIN, VK.TAB], desktop: [VK.WIN, VK.D], notifications: [VK.WIN, VK.N],
   quicksettings: [VK.WIN, VK.A], search: [VK.WIN, VK.S], playpause: [VK.PLAY], next: [VK.NEXT], prev: [VK.PREV],
@@ -176,6 +182,8 @@ function sendSettings() {
     showStats: s.showStats, paletteShortcut: s.paletteShortcut, version: VERSION, native: win.available,
     iconSize: s.iconSize, magnify: s.magnify, showPreviews: s.showPreviews, hideMode: s.hideMode, middleClick: s.middleClick,
     scrollVolume: s.scrollVolume, position: pos(),
+    launcherOpens: s.launcherOpens, clockOpens: s.clockOpens, bellOpens: s.bellOpens, showStatus: s.showStatus,
+    showWeather: s.showWeather, weatherUnits: s.weatherUnits, desktopSwitcher: s.desktopSwitcher,
   };
   for (const w of [...allBars().map((b) => b.win), palette, settingsWin]) if (w && !w.isDestroyed()) w.webContents.send('settings', payload);
 }
@@ -249,6 +257,7 @@ function restoreShell() {
 
 // Proper tidy-up on a normal quit, off the main thread with a time limit
 async function cleanupShell() {
+  try { radios.stop(); notifs.cleanup(); } catch (e) { /* ignore */ }
   try { media.stop(); } catch (e) { /* ignore */ }
   try { mixer.stop(); } catch (e) { /* ignore */ }
   try { tray.stop(); } catch (e) { log('cleanup tray', e); }
@@ -642,6 +651,204 @@ async function pasteClip(id) {
   setTimeout(() => win.tapKeys([0x11, 0x56]), 90);   // Ctrl+V into the app you were using
 }
 
+
+// ---------- System status: network, battery, Bluetooth ----------
+let statusState = { net: null, power: null, radios: null }, statusBusy = false, radiosStarted = false;
+const primarySend = (ch, data) => { const pb = primaryBar(); if (pb) pb.send(ch, data); };
+async function statusTick() {
+  if (statusBusy || settings.data.showStatus === false) return;
+  statusBusy = true;
+  try {
+    const [net, rad] = await Promise.all([
+      network.status().catch(() => null),
+      radiosStarted ? radios.state().catch(() => null) : Promise.resolve(statusState.radios),
+    ]);
+    statusState = { net, power: win.powerStatus(), radios: rad || statusState.radios };
+    primarySend('status', statusState);
+  } catch (e) { logOnce('status', 'status', e); } finally { statusBusy = false; }
+}
+function startRadios() { if (radiosStarted || !radios.available) return; radiosStarted = true; radios.start({ log }); }
+
+// ---------- Notifications (read from Windows' notification history) ----------
+let notifSent = '';
+function notifTick(force) {
+  if (settings.data.bellOpens === 'windows') { if (notifSent !== 'off') { notifSent = 'off'; primarySend('notifs', { mode: 'windows', items: [] }); } return; }
+  const list = notifs.read();
+  if (list === null) { if (notifSent !== 'na' || force) { notifSent = 'na'; primarySend('notifs', { mode: 'unavailable', items: [] }); } return; }
+  const gone = new Set(settings.data.notifDismissed || []);
+  const after = settings.data.notifClearedAt || 0;
+  const items = list.filter((n) => !gone.has(n.id) && n.time > after).slice(0, 40);
+  const json = JSON.stringify(items);
+  if (json !== notifSent || force) { notifSent = json; primarySend('notifs', { mode: 'nocturne', items }); }
+}
+function notifDismiss(id) {
+  if (typeof id !== 'string' || id.length > 40) return;
+  const list = (settings.data.notifDismissed || []).concat(id).slice(-300);
+  settings.set('notifDismissed', list); notifTick(true);
+}
+function notifClearAll() {
+  const list = notifs.read() || [];
+  const newest = list.reduce((m, n) => Math.max(m, n.time), 0);
+  settings.set('notifClearedAt', Math.max(newest, settings.data.notifClearedAt || 0)); settings.set('notifDismissed', []);
+  notifTick(true);
+}
+
+// ---------- Weather ----------
+let weatherState = null, weatherTimer = null;
+async function weatherTick() {
+  const s = settings.data, place = s.weatherPlace;
+  clearTimeout(weatherTimer);
+  weatherTimer = setTimeout(weatherTick, 30 * 60 * 1000);
+  if (!s.showWeather) { weatherState = null; allBars().forEach((b) => b.send('weather', null)); return; }
+  if (!place) { weatherState = { place: null }; primarySend('weather', weatherState); return; }
+  try {
+    const data = await weather.forecast(net, place.lat, place.lon, s.weatherUnits);
+    weatherState = { place, data };
+  } catch (e) {
+    logOnce('weather', 'weather', e.message || e);
+    weatherState = { place, data: weatherState && weatherState.data, error: true };
+    clearTimeout(weatherTimer); weatherTimer = setTimeout(weatherTick, 5 * 60 * 1000);
+  }
+  primarySend('weather', weatherState);
+}
+const validPlace = (v) => v === null || (v && typeof v === 'object' && typeof v.name === 'string' && v.name.length <= 60
+  && (v.detail === undefined || (typeof v.detail === 'string' && v.detail.length <= 80)) && weather.validCoord(v.lat, v.lon));
+
+// ---------- Calendar (iCal link) ----------
+let eventsState = [], eventsTimer = null;
+async function eventsTick() {
+  clearTimeout(eventsTimer);
+  eventsTimer = setTimeout(eventsTick, 15 * 60 * 1000);
+  const url = settings.data.icalUrl;
+  if (!url) { eventsState = []; primarySend('events', { linked: false, items: [] }); return; }
+  try {
+    const res = await net.fetch(url.replace(/^webcal:/i, 'https:'), { headers: { 'User-Agent': 'Nocturne taskbar' } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    if (text.length > 8 * 1024 * 1024 || !/BEGIN:VCALENDAR/.test(text)) throw new Error('not a calendar');
+    eventsState = ical.upcoming(text, new Date(Date.now() - 12 * 3600 * 1000), 60);
+    primarySend('events', { linked: true, items: eventsState });
+  } catch (e) {
+    logOnce('ical', 'calendar', e.message || e);
+    primarySend('events', { linked: true, error: true, items: eventsState });
+  }
+}
+
+// ---------- Virtual desktops ----------
+let desktopJson = '';
+function desktopTick() {
+  if (settings.data.desktopSwitcher === 'off') { if (desktopJson !== 'off') { desktopJson = 'off'; allBars().forEach((b) => b.send('desktops', null)); } return; }
+  const d = desktops.read(win);
+  const json = JSON.stringify(d);
+  if (json !== desktopJson) { desktopJson = json; allBars().forEach((b) => b.send('desktops', d)); }
+}
+function desktopSwitch(index) {
+  const d = desktops.read(win);
+  if (!d || !Number.isInteger(index) || index < 0 || index >= d.desktops.length) return;
+  const diff = index - d.current;
+  const key = diff > 0 ? VK.RIGHT : VK.LEFT;
+  for (let i = 0; i < Math.abs(diff); i++) setTimeout(() => win.tapKeys([VK.CTRL, VK.WIN, key]), i * 160);
+  setTimeout(desktopTick, Math.abs(diff) * 160 + 250);
+}
+
+// ---------- Folder stacks ----------
+const stackList = () => (settings.data.stacks || []).filter((p) => typeof p === 'string').map((p) => ({ path: p, name: path.basename(p) || p }));
+function sendStacks() { allBars().forEach((b) => b.send('stacks', stackList())); }
+async function stackFiles(dir) {
+  if (!(settings.data.stacks || []).includes(dir)) return null;
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return { error: true, files: [] }; }
+  const files = [];
+  for (const e of entries) {
+    if (e.name.startsWith('.') || /^desktop\.ini$/i.test(e.name) || /\.(crdownload|part|tmp)$/i.test(e.name)) continue;
+    const full = path.join(dir, e.name);
+    try { const st = fs.statSync(full); files.push({ path: full, name: e.name, dir: st.isDirectory(), mtime: st.mtimeMs, size: st.size }); } catch (err) { /* skip */ }
+  }
+  files.sort((a, b) => b.mtime - a.mtime);
+  const top = files.slice(0, 24);
+  await Promise.all(top.map(async (f) => {
+    try {
+      let img = null;
+      if (!f.dir && /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name) && f.size < 40 * 1024 * 1024 && nativeImage.createThumbnailFromPath) {
+        img = await nativeImage.createThumbnailFromPath(f.path, { width: 96, height: 96 }).catch(() => null);
+      }
+      if (!img || img.isEmpty()) img = await app.getFileIcon(f.path, { size: 'large' });
+      f.icon = img && !img.isEmpty() ? img.toDataURL() : '';
+    } catch (e) { f.icon = ''; }
+  }));
+  return { files: top, total: files.length };
+}
+const inStack = (p) => typeof p === 'string' && (settings.data.stacks || []).some((d) => path.dirname(p) === d);
+
+// ---------- Start panel ----------
+function recentFiles() {
+  if (!IS_WIN) return [];
+  const dir = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Recent');
+  let links = [];
+  try { links = fs.readdirSync(dir).filter((f) => /\.lnk$/i.test(f)).map((f) => { const full = path.join(dir, f); try { return { full, t: fs.statSync(full).mtimeMs }; } catch (e) { return null; } }).filter(Boolean); } catch (e) { return []; }
+  links.sort((a, b) => b.t - a.t);
+  const out = [], seen = new Set();
+  for (const l of links.slice(0, 60)) {
+    if (out.length >= 9) break;
+    try {
+      const target = shell.readShortcutLink(l.full).target;
+      if (!target || seen.has(target.toLowerCase())) continue;
+      const st = fs.statSync(target);
+      if (!st.isFile()) continue;
+      seen.add(target.toLowerCase());
+      out.push({ path: target, name: path.basename(target), time: l.t });
+    } catch (e) { /* missing or not a file */ }
+  }
+  return out;
+}
+let lastRecent = [];
+function startData() {
+  if (Date.now() - appIndexAt > 5 * 60 * 1000) scanStartMenu();
+  const byPath = new Map(appIndex.map((a) => [a.path, a]));
+  const SUGGEST = /^(File Explorer|Microsoft Edge|Google Chrome|Firefox|Settings|Spotify|Discord|Steam|Notepad|Calculator|Photos|Paint|Terminal|Windows Terminal|Snipping Tool|Visual Studio Code|Claude)$/i;
+  const pinnedPaths = Array.isArray(settings.data.startPinned) ? settings.data.startPinned : appIndex.filter((a) => SUGGEST.test(a.title)).slice(0, 18).map((a) => a.path);
+  const pinned = pinnedPaths.map((p) => byPath.get(p) || (fs.existsSync(p) ? { title: prettyName(p), path: p } : null)).filter(Boolean).map((a) => ({ title: a.title, path: a.path }));
+  lastRecent = recentFiles();
+  let user = '';
+  try { user = os.userInfo().username; } catch (e) { /* ignore */ }
+  return {
+    pinned, user,
+    apps: appIndex.map((a) => ({ title: a.title, path: a.path })).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })),
+    recent: lastRecent.map((r) => ({ name: r.name, path: r.path, time: r.time })),
+  };
+}
+const knownStartPath = (p) => typeof p === 'string' && (appIndex.some((a) => a.path === p) || (Array.isArray(settings.data.startPinned) && settings.data.startPinned.includes(p)) || lastRecent.some((r) => r.path === p));
+function startPinToggle(p) {
+  if (!knownStartPath(p)) return;
+  const list = Array.isArray(settings.data.startPinned) ? settings.data.startPinned : startData().pinned.map((a) => a.path);
+  settings.set('startPinned', list.includes(p) ? list.filter((x) => x !== p) : list.concat(p).slice(0, 36));
+}
+function startAppMenu(bar, p) {
+  if (!knownStartPath(p)) return;
+  const pinnedStart = startData().pinned.some((a) => a.path === p);
+  let target = p;
+  try { if (/\.lnk$/i.test(p)) target = shell.readShortcutLink(p).target || p; } catch (e) { /* keep the shortcut */ }
+  const onDock = settings.data.pinned.some((x) => norm(x) === norm(target));
+  Menu.buildFromTemplate([
+    { label: 'Open', click: () => launch(p) },
+    { label: pinnedStart ? 'Unpin from Start' : 'Pin to Start', click: () => { startPinToggle(p); primarySend('start-refresh'); bar.send('start-refresh'); } },
+    { label: onDock ? 'Unpin from dock' : 'Pin to dock', enabled: /\.exe$/i.test(target), click: () => {
+      settings.set('pinned', onDock ? settings.data.pinned.filter((x) => norm(x) !== norm(target)) : settings.data.pinned.concat(target));
+      allBars().forEach((b) => { b.lastJson = ''; });
+    } },
+    { label: 'Open file location', click: () => shell.showItemInFolder(target) },
+  ]).popup({ window: bar.win, callback: () => { bar.busy = false; } });
+}
+async function powerAction(action) {
+  const { spawn } = require('child_process');
+  const ask = async (verb) => (await dialog.showMessageBox({ type: 'question', buttons: [verb, 'Cancel'], defaultId: 1, cancelId: 1, title: 'Nocturne', message: `${verb} now?`, detail: 'Unsaved work in open apps may be lost.' })).response === 0;
+  if (action === 'lock') win.lock();
+  else if (action === 'sleep') spawn('powershell.exe', ['-NoProfile', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, $false, $false)'], { windowsHide: true, detached: true });
+  else if (action === 'signout') { if (await ask('Sign out')) spawn('shutdown', ['/l'], { windowsHide: true, detached: true }); }
+  else if (action === 'restart') { if (await ask('Restart')) spawn('shutdown', ['/r', '/t', '0'], { windowsHide: true, detached: true }); }
+  else if (action === 'shutdown') { if (await ask('Shut down')) spawn('shutdown', ['/s', '/t', '0'], { windowsHide: true, detached: true }); }
+}
+
 // ---------- Settings window and themes ----------
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
@@ -673,6 +880,11 @@ const ALLOWED_SETTINGS = {
   clipboardShortcut: (v) => typeof v === 'string' && v.length < 40,
   clipboardHistory: (v) => typeof v === 'boolean', autoUpdate: (v) => typeof v === 'boolean',
   updateRepo: (v) => v === '' || validRepo(v),
+  launcherOpens: (v) => ['nocturne', 'windows'].includes(v), clockOpens: (v) => ['calendar', 'centre'].includes(v),
+  bellOpens: (v) => ['nocturne', 'windows'].includes(v), showStatus: (v) => typeof v === 'boolean',
+  showWeather: (v) => typeof v === 'boolean', weatherUnits: (v) => ['c', 'f'].includes(v), weatherPlace: validPlace,
+  icalUrl: ical.validIcalUrl,
+  stacks: (v) => Array.isArray(v) && v.length <= 6 && v.every((p) => typeof p === 'string' && p.length < 400 && path.isAbsolute(p)), desktopSwitcher: (v) => ['auto', 'always', 'off'].includes(v),
 };
 function saveSettings(partial) {
   if (!partial || typeof partial !== 'object') return;
@@ -694,6 +906,12 @@ function afterSettingsChange(before) {
   if (before.showMedia !== s.showMedia) { if (s.showMedia) startMedia(); else stopMedia(); }
   if (before.updateRepo !== s.updateRepo || (!before.autoUpdate && s.autoUpdate)) setTimeout(() => checkForUpdates(false), 500);
   if (before.clipboardHistory && !s.clipboardHistory && clips) { clips.clear(); sendClips(); }
+  if (before.showWeather !== s.showWeather || before.weatherUnits !== s.weatherUnits || JSON.stringify(before.weatherPlace) !== JSON.stringify(s.weatherPlace)) weatherTick();
+  if (before.icalUrl !== s.icalUrl) eventsTick();
+  if (before.bellOpens !== s.bellOpens) { notifSent = ''; notifTick(true); }
+  if (before.desktopSwitcher !== s.desktopSwitcher) { desktopJson = ''; desktopTick(); }
+  if (JSON.stringify(before.stacks) !== JSON.stringify(s.stacks)) sendStacks();
+  if (before.showStatus !== s.showStatus) statusTick();
   sendProfiles();
   allBars().forEach(sendLayout);
   applyShell();
@@ -809,6 +1027,14 @@ function wire() {
       log('bar ready', bar.id, bar.primary ? '(main)' : '', 'visible =', ok, 'bounds =', JSON.stringify(bar.win.getBounds()), 'display =', JSON.stringify(bar.display.bounds), 'scale =', bar.display.scaleFactor);
       if (ok && !bar.confirmed) { bar.confirmed = true; applyShell(); if (bar.primary) hookShell(); }
       sendLayout(bar);
+      bar.send('stacks', stackList());
+      bar.send('desktops', settings.data.desktopSwitcher === 'off' ? null : desktops.read(win));
+      if (bar.primary) {
+        bar.send('status', statusState);
+        if (weatherState) bar.send('weather', weatherState);
+        bar.send('events', { linked: !!settings.data.icalUrl, items: eventsState });
+        notifSent = ''; notifTick(true);
+      }
     }, 500);
   });
   onBar('mouse', (bar, ignore) => bar.win.setIgnoreMouseEvents(!!ignore, { forward: true }));
@@ -894,6 +1120,63 @@ function wire() {
     return { path: r.filePath };
   });
   ipcMain.on('launcher-click', () => win.tapKeys(KEYS.start));
+  ipcMain.on('windows-start', () => win.tapKeys(KEYS.start));
+
+  // System status
+  ipcMain.handle('status-get', () => { startRadios(); return statusState; });
+  ipcMain.handle('net-list', () => network.networks().catch(() => []));
+  ipcMain.handle('net-connect', async (e, ssid) => {
+    if (typeof ssid !== 'string' || ssid.length > 64) return false;
+    const ok = await network.connect(ssid).catch(() => false);
+    if (!ok) shell.openExternal('ms-availablenetworks:');
+    setTimeout(statusTick, 2500);
+    return ok;
+  });
+  ipcMain.on('net-disconnect', () => { network.disconnect().then(() => setTimeout(statusTick, 1500)); });
+  ipcMain.handle('radio-set', async (e, kind, on) => { startRadios(); const r = await radios.set(kind, !!on); setTimeout(statusTick, 800); return r; });
+  ipcMain.handle('bt-devices', () => { startRadios(); return radios.devices().catch(() => null); });
+  ipcMain.on('open-uri', (e, uri) => { if (/^(ms-settings:[a-z0-9-]*|ms-availablenetworks:)$/i.test(uri)) shell.openExternal(uri); });
+  // Notifications
+  ipcMain.on('notif-dismiss', (e, id) => notifDismiss(id));
+  ipcMain.on('notif-clear', () => notifClearAll());
+  ipcMain.on('notif-refresh', () => notifTick(true));
+  // Weather and calendar
+  ipcMain.handle('weather-search', (e, q) => weather.geocode(net, q).catch((err) => { log('geocode', err.message || err); return null; }));
+  ipcMain.on('weather-refresh', () => weatherTick());
+  ipcMain.on('events-refresh', () => eventsTick());
+  // Desktops
+  ipcMain.on('desktop-switch', (e, i) => desktopSwitch(i));
+  ipcMain.on('desktop-new', () => { win.tapKeys([VK.CTRL, VK.WIN, VK.D]); setTimeout(desktopTick, 400); });
+  ipcMain.on('desktop-close', () => { win.tapKeys([VK.CTRL, VK.WIN, VK.F4]); setTimeout(desktopTick, 400); });
+  // Folder stacks
+  ipcMain.handle('stack-files', (e, dir) => stackFiles(dir));
+  ipcMain.on('stack-open', (e, p) => { if (inStack(p) || (settings.data.stacks || []).includes(p)) shell.openPath(p); });
+  ipcMain.on('stack-drag', (e, p, icon) => {
+    if (!inStack(p)) return;
+    let img = null;
+    try { img = typeof icon === 'string' && icon.startsWith('data:image/') ? nativeImage.createFromDataURL(icon).resize({ width: 48 }) : null; } catch (err) { img = null; }
+    try { e.sender.startDrag({ file: p, icon: img && !img.isEmpty() ? img : nativeImage.createFromPath(path.join(__dirname, 'ui', 'icon.png')).resize({ width: 32 }) }); } catch (err) { log('drag', err); }
+  });
+  onBar('stack-menu', (bar, dir) => {
+    if (!(settings.data.stacks || []).includes(dir)) return;
+    bar.busy = true;
+    Menu.buildFromTemplate([
+      { label: 'Open folder', click: () => shell.openPath(dir) },
+      { label: 'Remove from dock', click: () => saveSettings({ stacks: settings.data.stacks.filter((d) => d !== dir) }) },
+    ]).popup({ window: bar.win, callback: () => { bar.busy = false; } });
+  });
+  ipcMain.handle('stack-add', async () => {
+    const r = await dialog.showOpenDialog({ title: 'Add a folder to the dock', properties: ['openDirectory'], defaultPath: app.getPath('downloads') });
+    if (r.canceled || !r.filePaths[0]) return stackList();
+    if (!(settings.data.stacks || []).includes(r.filePaths[0])) saveSettings({ stacks: (settings.data.stacks || []).concat(r.filePaths[0]).slice(0, 6) });
+    return stackList();
+  });
+  // Start panel
+  ipcMain.handle('start-data', () => startData());
+  ipcMain.on('start-launch', (e, p) => { if (knownStartPath(p)) launch(p); });
+  onBar('start-app-menu', (bar, p) => { bar.busy = true; startAppMenu(bar, p); });
+  ipcMain.on('start-power', (e, a) => { if (['lock', 'sleep', 'signout', 'restart', 'shutdown'].includes(a)) powerAction(a).catch((err) => log('power', err)); });
+  ipcMain.handle('start-user', () => { try { return os.userInfo().username; } catch (e) { return ''; } });
   ipcMain.on('palette-open', () => showPalette());
   ipcMain.on('palette-hide', () => palette && palette.hide());
   ipcMain.on('keys', (e, name) => { if (KEYS[name]) win.tapKeys(KEYS[name]); });
@@ -972,6 +1255,12 @@ app.whenReady().then(async () => {
   setInterval(() => checkForUpdates(false), 6 * 60 * 60 * 1000);
 
   setInterval(tick, 400);
+  setTimeout(statusTick, 1500); setInterval(statusTick, 5000);
+  setTimeout(startRadios, 20000);
+  setInterval(() => { try { notifTick(false); } catch (e) { logOnce('notif', 'notifications', e); } }, 4000);
+  setInterval(() => { try { desktopTick(); } catch (e) { logOnce('desk', 'desktops', e); } }, 700);
+  setTimeout(weatherTick, 3000);
+  setTimeout(eventsTick, 4000);
   setInterval(statsTick, 2000);
   setInterval(() => { try { tuckTick(); } catch (e) { logOnce('tuck', 'tuck', e); } }, 150);
   setInterval(() => { try { maintainShell(); } catch (e) { logOnce('maintain', 'maintain', e); } }, 1000);

@@ -78,11 +78,11 @@
     if (r && r.path) $('themeMsg').textContent = 'Saved to ' + r.path;
   });
 
-  for (const id of ['autoUpdate', 'clipboardHistory', 'allMonitors', 'showTray', 'showMedia', 'magnify', 'showStats', 'showPreviews', 'scrollVolume', 'autoHideFullscreen', 'startWithWindows', 'hideWindowsTaskbar', 'reserveSpace', 'hardwareAcceleration']) {
+  for (const id of ['autoUpdate', 'clipboardHistory', 'allMonitors', 'showTray', 'showMedia', 'magnify', 'showStats', 'showPreviews', 'scrollVolume', 'autoHideFullscreen', 'startWithWindows', 'hideWindowsTaskbar', 'reserveSpace', 'hardwareAcceleration', 'showStatus', 'showWeather']) {
     const el = $(id); el.checked = !!s[id];
     el.addEventListener('change', () => save({ [id]: el.checked }));
   }
-  for (const id of ['hideMode', 'middleClick', 'position', 'otherMonitorApps']) {
+  for (const id of ['hideMode', 'middleClick', 'position', 'otherMonitorApps', 'launcherOpens', 'clockOpens', 'bellOpens', 'desktopSwitcher', 'weatherUnits']) {
     const el = $(id); el.value = s[id];
     el.addEventListener('change', () => save({ [id]: el.value }));
   }
@@ -151,6 +151,62 @@
     const r = await api.profileSaveCurrent($('newProfileName').value);
     $('profileMsg').textContent = r && r.error ? r.error : `Saved "${r.name}" with ${r.count} app${r.count === 1 ? '' : 's'}`;
     if (r && !r.error) $('newProfileName').value = '';
+  });
+
+
+  // Weather place
+  const placeText = (p) => (p ? `${p.name}${p.detail ? ', ' + p.detail : ''}` : 'No place chosen yet');
+  $('weatherNow').textContent = placeText(s.weatherPlace);
+  async function searchPlace() {
+    const q = $('weatherQuery').value.trim();
+    const box = $('weatherResults'); box.textContent = '';
+    if (q.length < 2) return;
+    const msg = document.createElement('p'); msg.className = 'msg'; msg.textContent = 'Searching…'; box.appendChild(msg);
+    const list = await api.weatherSearch(q);
+    box.textContent = '';
+    if (!list) { msg.textContent = 'Couldn’t search right now. Check your internet connection.'; box.appendChild(msg); return; }
+    if (!list.length) { msg.textContent = 'No places found. Try a nearby town.'; box.appendChild(msg); return; }
+    for (const p of list) {
+      const b = document.createElement('button'); b.setAttribute('role', 'option');
+      b.append(document.createTextNode(p.name));
+      const sm = document.createElement('small'); sm.textContent = p.detail; b.appendChild(sm);
+      b.addEventListener('click', () => {
+        save({ weatherPlace: { name: p.name, detail: p.detail, lat: p.lat, lon: p.lon }, showWeather: true });
+        $('showWeather').checked = true; $('weatherNow').textContent = placeText(p); box.textContent = ''; $('weatherQuery').value = '';
+      });
+      box.appendChild(b);
+    }
+  }
+  $('weatherSearch').addEventListener('click', searchPlace);
+  $('weatherQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchPlace(); });
+
+  // Calendar link
+  $('icalUrl').value = s.icalUrl || '';
+  $('icalSave').addEventListener('click', () => {
+    const v = $('icalUrl').value.trim();
+    let ok = v === '';
+    try { if (v) { const u = new URL(v.replace(/^webcal:/i, 'https:')); ok = u.protocol === 'https:'; } } catch (e) { ok = false; }
+    if (!ok) { $('icalMsg').textContent = 'That doesn’t look like a calendar link. It should start with https:// or webcal://'; return; }
+    save({ icalUrl: v });
+    $('icalMsg').textContent = v ? 'Saved. Your events will appear in the calendar in a moment.' : 'Calendar link removed.';
+  });
+
+  // Folder stacks
+  function renderStacks(list) {
+    const box = $('stacksBox'); box.textContent = '';
+    if (!list.length) { const p = document.createElement('p'); p.className = 'msg'; p.textContent = 'No folders in the dock.'; box.appendChild(p); return; }
+    for (const st of list) {
+      const row = document.createElement('div'); row.className = 'stackrow';
+      const name = document.createElement('span'); name.textContent = st.path; name.title = st.path;
+      const del = document.createElement('button'); del.className = 'btn'; del.textContent = 'Remove';
+      del.addEventListener('click', () => { const next = (s.stacks || []).filter((p) => p !== st.path); save({ stacks: next }); renderStacks(next.map((p) => ({ path: p }))); });
+      row.append(name, del); box.appendChild(row);
+    }
+  }
+  renderStacks((s.stacks || []).map((p) => ({ path: p })));
+  $('stackAdd').addEventListener('click', async () => {
+    const list = await api.stackAdd();
+    if (list) { s.stacks = list.map((x) => x.path); renderStacks(list); }
   });
 
   // Clipboard

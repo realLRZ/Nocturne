@@ -14,8 +14,8 @@
     <div class="cc-date" id="ccDate">Friday 11 December</div>
     <div class="cc-sub" id="ccTime">14:30</div>
     <div class="tiles">
-      <button class="tile" data-page="ms-settings:network-wifi"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 7a10 10 0 0 1 14 0M4.5 9.8a6.5 6.5 0 0 1 9 0M7 12.5a3 3 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg><span>Wi-Fi</span></button>
-      <button class="tile" data-page="ms-settings:bluetooth"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 5.5l8 7-4 3.5v-14l4 3.5-8 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bluetooth</span></button>
+      <button class="tile" data-panel="netPop"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 7a10 10 0 0 1 14 0M4.5 9.8a6.5 6.5 0 0 1 9 0M7 12.5a3 3 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg><span>Wi-Fi</span></button>
+      <button class="tile" data-panel="btPop"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 5.5l8 7-4 3.5v-14l4 3.5-8 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bluetooth</span></button>
       <button class="tile" data-page="ms-settings:nightlight"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M14.5 11.5A6 6 0 0 1 6.5 3.5a6 6 0 1 0 8 8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Night light</span></button>
       <button class="tile" data-page="ms-settings:quiethours"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 5.5V9l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Focus</span></button>
       <button class="tile" data-page="ms-settings:display"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="14" height="9.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 15.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Display</span></button>
@@ -60,6 +60,7 @@
     <button class="icon-btn" data-keys="taskview" aria-label="Task view and desktops">
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="9" height="7" rx="1.5" fill="none" stroke="#EDEDED" stroke-width="1.5"/><rect x="7" y="8" width="9" height="7" rx="1.5" fill="#232323" stroke="#EDEDED" stroke-width="1.5"/></svg>
     </button>
+    <div class="desks" id="desks" hidden role="group" aria-label="Virtual desktops"><div class="desk-dots" id="deskDots"></div><button class="desk-add" id="deskAdd" aria-label="New desktop"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
     <button class="icon-btn" data-keys="desktop" aria-label="Show desktop">
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="14" height="10" rx="1.5" fill="none" stroke="#EDEDED" stroke-width="1.5"/><path d="M6 16h6" stroke="#EDEDED" stroke-width="1.5" stroke-linecap="round"/></svg>
     </button>
@@ -80,6 +81,7 @@
     <button class="scroll-arrow left" id="scrollLeft" aria-label="Scroll apps left">‹</button>
     <div class="dock-items" id="dockItems"></div>
     <button class="scroll-arrow right" id="scrollRight" aria-label="Scroll apps right">›</button>
+    <div class="stacks" id="stacks" role="group" aria-label="Folder stacks"></div>
   </div>
   <div class="tip" id="tip"></div>
   <div id="preview" class="preview hit hidden" role="dialog" aria-label="Window previews"></div>
@@ -93,6 +95,70 @@
     <div class="pop-list" id="clipList"></div>
   </div>
 
+
+  <div id="startPop" class="pop start hit hidden" role="dialog" aria-label="Start">
+    <button class="start-search" id="startSearch"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Search apps, files, settings and the web</span></button>
+    <div class="start-body" id="startHome">
+      <div class="sec-head"><span>Pinned</span><button class="link" id="startAllBtn">All apps ›</button></div>
+      <div class="start-grid" id="startPinned"></div>
+      <div class="sec-head"><span>Recent files</span></div>
+      <div class="start-recent" id="startRecent"></div>
+    </div>
+    <div class="start-body hidden-view" id="startAll">
+      <div class="sec-head"><span>All apps</span><button class="link" id="startBackBtn">‹ Pinned</button></div>
+      <div class="start-all" id="startAllList"></div>
+    </div>
+    <div class="start-foot">
+      <div class="user"><span class="avatar" id="startAvatar">?</span><span id="startUser"></span></div>
+      <div class="power-menu" id="powerMenu" hidden>
+        <button data-power="lock">Lock</button><button data-power="sleep">Sleep</button><button data-power="signout">Sign out</button><button data-power="restart">Restart</button><button data-power="shutdown">Shut down</button>
+      </div>
+      <button class="icon-btn small" id="startWin" aria-label="Open Windows Start"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 1.5h6v6h-6zM8.5 1.5h6v6h-6zM1.5 8.5h6v6h-6zM8.5 8.5h6v6h-6z" fill="currentColor" opacity=".85"/></svg></button>
+      <button class="icon-btn small" id="powerBtn" aria-label="Power options" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4.4 3.8a5.5 5.5 0 1 0 7.2 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+  <div id="stackPop" class="pop stackpop hit hidden" role="dialog" aria-label="Folder">
+    <div class="pop-head"><span id="stackName">Downloads</span><button class="link" id="stackOpenFolder">Open folder</button></div>
+    <div class="stack-grid" id="stackGrid"></div>
+  </div>
+  <div id="calPop" class="rpop cal hit hidden" role="dialog" aria-label="Calendar">
+    <div class="cal-head"><div><div class="cc-date" id="calToday"></div><div class="cc-sub" id="calTime"></div></div></div>
+    <div class="month">
+      <div class="month-bar"><span id="calMonth"></span><span class="grow"></span><button class="round sm" id="calPrev" aria-label="Previous month">‹</button><button class="round sm" id="calNext" aria-label="Next month">›</button></div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+    <div class="agenda">
+      <div class="sec-head"><span id="agendaTitle">Upcoming</span><button class="link" id="calTodayBtn">Today</button></div>
+      <div class="agenda-list" id="agendaList"></div>
+    </div>
+  </div>
+  <div id="notifPop" class="rpop notif hit hidden" role="dialog" aria-label="Notifications">
+    <div class="pop-head"><span>Notifications</span><button class="link" id="notifClear">Clear all</button></div>
+    <div class="notif-list" id="notifList"></div>
+    <button class="pill wide" id="notifWindows">Windows notification centre</button>
+  </div>
+  <div id="netPop" class="rpop small hit hidden" role="dialog" aria-label="Wi-Fi">
+    <div class="pop-head"><span>Wi-Fi</span><button class="switch" id="wifiSwitch" role="switch" aria-checked="false" aria-label="Wi-Fi on or off"><i></i></button></div>
+    <div class="net-now" id="netNow"></div>
+    <div class="net-list" id="netList"></div>
+    <div class="foot"><button class="pill" data-uri="ms-availablenetworks:">More networks</button><button class="pill" data-uri="ms-settings:network">Network settings</button></div>
+  </div>
+  <div id="btPop" class="rpop small hit hidden" role="dialog" aria-label="Bluetooth">
+    <div class="pop-head"><span>Bluetooth</span><button class="switch" id="btSwitch" role="switch" aria-checked="false" aria-label="Bluetooth on or off"><i></i></button></div>
+    <div class="net-list" id="btList"></div>
+    <div class="foot"><button class="pill" data-uri="ms-settings:bluetooth">Add a device</button><button class="pill" data-uri="ms-settings:bluetooth">Bluetooth settings</button></div>
+  </div>
+  <div id="batPop" class="rpop small hit hidden" role="dialog" aria-label="Battery">
+    <div class="pop-head"><span>Battery</span></div>
+    <div class="bat-big"><span id="batBig">–</span><div class="bat-bar"><i id="batFill"></i></div></div>
+    <div class="bat-info" id="batInfo"></div>
+    <div class="foot"><button class="pill" data-uri="ms-settings:batterysaver">Battery saver</button><button class="pill" data-uri="ms-settings:powersleep">Power settings</button></div>
+  </div>
+  <div id="weatherPop" class="rpop weather hit hidden" role="dialog" aria-label="Weather">
+    <div class="pop-head"><span id="wPlace">Weather</span><button class="link" id="wChange">Change place</button></div>
+    <div id="wBody"></div>
+  </div>
+
   <div id="right" class="capsule hit">
     <button class="media-pill" id="mediaPill" hidden aria-label="Now playing">
       <span class="art" id="pillArt" aria-hidden="true"></span>
@@ -103,9 +169,19 @@
     <button class="icon-btn tray-more" id="trayMore" hidden aria-label="More tray icons">
       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
+    <button class="weather-chip" id="weatherChip" hidden aria-label="Weather"><span class="wi" id="weatherIcon"></span><span class="wt" id="weatherTemp"></span></button>
+    <div class="status" id="status" role="group" aria-label="Network, Bluetooth and battery">
+      <button class="st-btn" id="netBtn" aria-label="Network"><span id="netIcon"></span></button>
+      <button class="st-btn" id="btBtn" aria-label="Bluetooth" hidden><span id="btIcon"></span></button>
+      <button class="st-btn bat" id="batBtn" aria-label="Battery" hidden><span id="batIcon"></span><span class="bat-pct" id="batPct"></span></button>
+    </div>
     <div class="stats" id="stats"><span>CPU <b id="cpu">–</b></span><span>RAM <b id="ram">–</b></span></div>
-    <button class="icon-btn" data-keys="notifications" aria-label="Notifications">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 13V8a5 5 0 0 1 10 0v5l1.5 1.5h-13Z" fill="none" stroke="#EDEDED" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 16.5h3" stroke="#EDEDED" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <button class="icon-btn" id="bellBtn" aria-label="Notifications">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 13V8a5 5 0 0 1 10 0v5l1.5 1.5h-13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 16.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span class="badge" id="bellBadge" hidden></span>
+    </button>
+    <button class="icon-btn" id="ccBtn" aria-label="Control centre" aria-controls="centre">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 5h7M14 5h1M3 13h1M8 13h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="13" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
     </button>
     <button class="clock" id="clock" aria-expanded="false" aria-controls="centre"><span class="time" id="time">--:--</span><span class="date" id="date"></span></button>
   </div>

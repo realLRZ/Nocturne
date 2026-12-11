@@ -1,11 +1,11 @@
 {
   "name": "nocturne",
-  "version": "0.4.1",
-  "description": "A floating, see-through taskbar for Windows 11 \u2014 dock with live previews, tray icons, now playing, volume mixer, clipboard history, workspace profiles and themes.",
+  "version": "0.5.0",
+  "description": "A floating, see-through taskbar for Windows 11 \u2014 dock, Start panel, calendar, notifications, Wi-Fi and Bluetooth panels, weather, folder stacks, desktop switcher, volume mixer, clipboard history and themes.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/trayparse.test.js && node test/cliphistory.test.js && node test/updater.test.js && node build/check-windows.js",
+    "test": "node test/trayparse.test.js && node test/cliphistory.test.js && node test/updater.test.js && node test/v05.test.js && node build/check-windows.js",
     "package": "node build/package.js"
   },
   "keywords": [
